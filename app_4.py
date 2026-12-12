@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-⚓ VelocityHull AI • Speedboat Valuation – ระบบประเมินราคาเรือสปีดโบ๊ทมือสอง
-รัน:  streamlit run app_3.py
+⚓ Speedboat AI Appraisal – ระบบประเมินราคาเรือสปีดโบ๊ทมือสอง
+รัน:  streamlit run app_4.py
 ต้องมีไฟล์ speedboat_stacking_model.joblib อยู่โฟลเดอร์เดียวกัน
 (ถ้ามี banner.jpg ในโฟลเดอร์เดียวกัน จะใช้เป็นรูปแบนเนอร์อัตโนมัติ)
 """
@@ -22,9 +22,8 @@ import streamlit as st
 MODEL_FILE = "speedboat_stacking_model.joblib"
 BANNER_FILE = "banner.jpg"
 BANNER_FALLBACK_URL = (
-    "https://images.pexels.com/photos/31663117/pexels-photo-31663117/"
-    "free-photo-of-aerial-view-of-speedboat-on-turquoise-sea.jpeg"
-    "?auto=compress&cs=tinysrgb&w=1600"
+    "https://images.unsplash.com/photo-1567899378494-47b22a2ae96a"
+    "?auto=format&fit=crop&w=1600&q=80"
 )
 REF_YEAR = 2025          # ปีอ้างอิงที่ใช้คำนวณ boat_age = REF_YEAR - year (ปรับให้ตรงกับตอนเทรน)
 MAE_BAHT = 130_000       # ความคลาดเคลื่อนเฉลี่ย
@@ -69,7 +68,7 @@ PRESETS = {
 MODEL_NAMES = ["Stacking", "Voting", "Gradient Boosting", "Random Forest",
                "Ridge", "Lasso", "Linear"]
 
-st.set_page_config(page_title="VelocityHull AI • Speedboat Valuation", page_icon="🚤",
+st.set_page_config(page_title="Speedboat AI Appraisal", page_icon="🚤",
                    layout="wide", initial_sidebar_state="expanded")
 
 
@@ -200,11 +199,11 @@ CSS = """
 section[data-testid="stSidebar"] { background: linear-gradient(180deg,#0b2545 0%,#13315c 100%); }
 section[data-testid="stSidebar"] * { color: #eaf2ff; }
 section[data-testid="stSidebar"] div[data-baseweb="select"] * { color: #0b2545 !important; }
-.hero { border-radius: 22px; padding: clamp(28px, 5vw, 56px) clamp(20px, 4vw, 48px); margin-bottom: 22px; color: #fff;
-  background-size: cover; background-position: right center;
+.hero { border-radius: 22px; padding: 56px 48px; margin-bottom: 22px; color: #fff;
+  background-size: cover; background-position: center;
   box-shadow: 0 14px 40px rgba(11,37,69,.35); }
-.hero h1 { font-size: clamp(1.6rem, 4.5vw, 2.5rem); line-height: 1.2; overflow-wrap: anywhere; margin: 0 0 8px 0; color:#fff; font-weight: 800; }
-.hero p { font-size: clamp(.95rem, 2.2vw, 1.1rem); max-width: 560px; opacity: .95; margin: 0 0 16px 0; }
+.hero h1 { font-size: 2.5rem; margin: 0 0 8px 0; color:#fff; font-weight: 800; }
+.hero p { font-size: 1.1rem; max-width: 560px; opacity: .95; margin: 0 0 16px 0; }
 .badge { display:inline-block; padding: 5px 14px; margin: 0 8px 6px 0; border-radius: 999px;
   background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.35);
   font-size: .85rem; backdrop-filter: blur(4px); }
@@ -212,7 +211,7 @@ section[data-testid="stSidebar"] div[data-baseweb="select"] * { color: #0b2545 !
   box-shadow: 0 10px 26px rgba(0,0,0,.18); transition: transform .25s, box-shadow .25s; }
 .kcard:hover { transform: translateY(-6px); box-shadow: 0 18px 36px rgba(0,0,0,.26); }
 .kcard .t { font-size: .95rem; opacity: .92; font-weight: 600; }
-.kcard .v { font-size: clamp(1.3rem, 2.2vw + .6rem, 1.75rem); overflow-wrap: anywhere; font-weight: 800; margin: 10px 0 6px 0; line-height: 1.25; }
+.kcard .v { font-size: 1.75rem; font-weight: 800; margin: 10px 0 6px 0; line-height: 1.25; }
 .kcard .s { font-size: .82rem; opacity: .85; }
 .c1 { background: linear-gradient(135deg,#0077b6,#00b4d8); }
 .c2 { background: linear-gradient(135deg,#f77f00,#fcbf49); }
@@ -232,19 +231,30 @@ div.stButton > button, div.stDownloadButton > button { width: 100%; border: none
 div.stButton > button:hover, div.stDownloadButton > button:hover { transform: translateY(-3px);
   box-shadow: 0 14px 26px rgba(0,119,182,.45); color:#fff; }
 button[data-baseweb="tab"] { font-size: 1rem; font-weight: 600; }
-@media (max-width: 768px) {
-  .block-container { padding: 1rem .9rem 2rem .9rem; }
-  .hero { border-radius: 16px; margin-bottom: 16px; background-position: 72% center; position: relative; }
-  .hero::before { content: ""; position: absolute; inset: 0; border-radius: inherit;
-    background: rgba(6,24,54,.45); }
-  .hero > * { position: relative; z-index: 1; }
-  .hero p { max-width: 100%; }
-  .badge { font-size: .75rem; padding: 4px 10px; margin: 0 6px 6px 0; }
-  .kcard { min-height: auto; padding: 18px 16px; margin-bottom: 10px; border-radius: 16px; }
-  .kcard .t { font-size: .88rem; }
-  div.stButton > button, div.stDownloadButton > button { font-size: 1rem; padding: .7rem .8rem; }
-  button[data-baseweb="tab"] { font-size: .85rem; padding-left: .5rem; padding-right: .5rem; }
+
+/* ===== Dark Mode fix: บังคับตัวอักษรนอกกล่อง input ในพื้นที่หลักให้เป็นสีเข้ม ===== */
+:is([data-testid="stMain"], .main) :is(h1, h2, h3, h4, h5, h6, p, li, label, strong, em, span,
+    [data-testid="stCaptionContainer"]):not(
+    .hero *, .kcard *, .hl-pos *, .hl-warn *, button *,
+    [data-testid="stAlert"] *, [data-baseweb="select"] *, [data-baseweb="input"] *,
+    [data-baseweb="base-input"] *, [data-baseweb="textarea"] *,
+    [data-testid="stFileUploader"] *, [data-testid="stDataFrame"] *,
+    [data-testid="stDataEditor"] *, [data-baseweb="popover"] *) {
+  color: #0b2545 !important;
 }
+:is([data-testid="stMain"], .main) :is([data-testid="stMetricValue"],
+    [data-testid="stMetricValue"] div) { color: #0b2545 !important; }
+:is([data-testid="stMain"], .main) :is([data-testid="stTickBarMin"], [data-testid="stTickBarMax"],
+    [data-testid="stSliderTickBarMin"], [data-testid="stSliderTickBarMax"]) { color: #1e3a5f !important; }
+
+/* ชื่อแท็บ: ยังไม่เลือก = น้ำเงินเข้ม, เลือกอยู่ = ฟ้าเข้มตัวหนา */
+button[data-baseweb="tab"], button[data-baseweb="tab"] p, button[data-baseweb="tab"] span {
+  color: #1e3a5f !important; }
+button[data-baseweb="tab"][aria-selected="true"],
+button[data-baseweb="tab"][aria-selected="true"] p,
+button[data-baseweb="tab"][aria-selected="true"] span {
+  color: #0077b6 !important; font-weight: 700 !important; }
+div[data-baseweb="tab-border"] { background-color: rgba(11,37,69,.15) !important; }
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
@@ -261,7 +271,7 @@ hero_html = (
     '<div class="hero" style="background-image: '
     'linear-gradient(90deg, rgba(6,24,54,.92) 0%, rgba(6,24,54,.72) 45%, rgba(6,24,54,.05) 100%), '
     f'url(\'{banner_src}\'), linear-gradient(135deg,#0b2545,#0077b6);">'
-    '<h1>🚤 VelocityHull AI • Speedboat Valuation</h1>'
+    '<h1>🚤 Speedboat AI Appraisal</h1>'
     '<p>ระบบประเมินราคาเรือสปีดโบ๊ทมือสองด้วย Machine Learning แบบ Stacking Ensemble '
     'แม่นยำ รวดเร็ว พร้อมช่วงราคาต่อรองสำหรับผู้ซื้อและผู้ขาย</p>'
     '<span class="badge">🧠 Stacking Ensemble</span>'
@@ -277,7 +287,7 @@ st.markdown(hero_html, unsafe_allow_html=True)
 # ----------------------------------------------------------------------------
 model = load_model()
 if model is None:
-    st.error(f"❌ ไม่พบไฟล์โมเดล `{MODEL_FILE}` กรุณาวางไว้โฟลเดอร์เดียวกับ app_3.py")
+    st.error(f"❌ ไม่พบไฟล์โมเดล `{MODEL_FILE}` กรุณาวางไว้โฟลเดอร์เดียวกับ app_4.py")
     st.stop()
 
 detected = _detect_categories(model)
@@ -654,5 +664,5 @@ with tab5:
             st.error(f"อ่านไฟล์/ทำนายไม่สำเร็จ: {e}")
 
 st.markdown("<br><center style='color:#6b7c93;font-size:.85rem'>"
-            "🚤 VelocityHull AI • Speedboat Valuation • Stacking Ensemble • สร้างด้วย Streamlit</center>",
+            "🚤 Speedboat AI Appraisal • Stacking Ensemble • สร้างด้วย Streamlit</center>",
             unsafe_allow_html=True)
