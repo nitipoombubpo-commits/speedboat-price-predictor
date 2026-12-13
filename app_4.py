@@ -66,6 +66,25 @@ PRESETS = {
         f_fuel="Gasoline", f_cond=8.0, f_maint=True, f_trailer=False, f_gps=False),
 }
 
+# คู่ brand -> model ที่ไม่ซ้ำ (สร้างจาก speedboat_inputs_200rows_with_asking_price.xlsx)
+BRAND_MODELS_RAW = {
+    'Axis': ['A20', 'A22', 'T22', 'T23'],
+    'Bayliner': ['DX2000', 'DX2250', 'Element E21', 'VR4', 'VR5'],
+    'Boston Whaler': ['190 Montauk', '210 Montauk', '230 Vantage', '240 Vantage'],
+    'Chaparral': ['21 SSI', '23 SSI', '246 SSi', '287 SSX', 'H2O 21 Sport'],
+    'Cobalt': ['220S', '240', '262', 'R3', 'R5', 'R6'],
+    'Four Winns': ['H180', 'H190', 'H210', 'H230', 'HD200', 'HD240'],
+    'Glastron': ['GT185', 'GT205', 'GT225', 'GTS205'],
+    'Malibu': ['M220', 'Response TXi', 'Wakesetter 23 LSV'],
+    'MasterCraft': ['NXT20', 'NXT22', 'XStar', 'XT22', 'XT23'],
+    'Monterey': ['224FS', '238SS', '258SS', 'M22'],
+    'Quicksilver': ['Activ 555', 'Activ 605', 'Activ 675', 'Activ 755'],
+    'Regal': ['1900 ES', '2000 ES', '2100 RX', '2300 RX', 'LS2', 'LS4'],
+    'Scarab': ['165 ID', '195 ID', '215 ID'],
+    'Sea Ray': ['SDX 250', 'SPX 190', 'SPX 210', 'SPX 230', 'Sundeck 240'],
+    'Yamaha': ['242 Limited S', '275 SD', 'AR210', 'AR240', 'SX190', 'SX210', 'SX240'],
+}
+
 MODEL_NAMES = ["Stacking", "Voting", "Gradient Boosting", "Random Forest",
                "Ridge", "Lasso", "Linear"]
 
@@ -315,6 +334,39 @@ def cats_for(col):
     return list(detected.get(col) or DEFAULT_CATS.get(col, []))
 
 
+def build_brand_models():
+    """เรียง A-Z และกรองให้เหลือเฉพาะ brand/model ที่ encoder ของโมเดลรู้จัก (ถ้าดึงได้)"""
+    bm = {b: sorted(set(ms), key=str.lower)
+          for b, ms in sorted(BRAND_MODELS_RAW.items(), key=lambda kv: kv[0].lower())}
+    det_m, det_b = detected.get("model"), detected.get("brand")
+    if det_m:
+        f = {b: [m for m in ms if m in det_m] for b, ms in bm.items()}
+        f = {b: ms for b, ms in f.items() if ms}
+        bm = f or bm
+    if det_b:
+        f = {b: ms for b, ms in bm.items() if b in det_b}
+        bm = f or bm
+    return bm
+
+
+BRAND_MODELS = build_brand_models()
+
+
+def _match(value, options):
+    """คืนค่าใน options ที่ตรงกับ value (ไม่สนตัวพิมพ์เล็ก/ใหญ่) ถ้าไม่มีคืน None"""
+    for o in options:
+        if str(o).lower() == str(value).lower():
+            return o
+    return None
+
+
+def on_brand_change():
+    """เปลี่ยนแบรนด์ -> รีเซ็ตรุ่นเป็นรุ่นแรกของแบรนด์นั้น"""
+    ms = BRAND_MODELS.get(st.session_state.get("f_brand"), [])
+    if ms:
+        st.session_state["f_model"] = ms[0]
+
+
 # ----------------------------------------------------------------------------
 # Session state เริ่มต้น
 # ----------------------------------------------------------------------------
@@ -377,7 +429,11 @@ def cat_select(container, label, key, col):
     opts = cats_for(col)
     cur = st.session_state.get(key)
     if cur is not None and cur not in opts:
-        opts.append(cur)
+        m = _match(cur, opts)
+        if m is not None:
+            st.session_state[key] = m
+        else:
+            opts.append(cur)
     return container.selectbox(label, opts, key=key)
 
 
@@ -385,11 +441,12 @@ def cat_select(container, label, key, col):
 with tab1:
     st.markdown("#### 📝 กรอกสเปกเรือ")
     a, b, c = st.columns(3)
-    brand = cat_select(a, "แบรนด์ (brand)", "f_brand", "brand")
-    if detected.get("model"):
-        model_name = cat_select(b, "รุ่น (model)", "f_model", "model")
-    else:
-        model_name = b.text_input("รุ่น (model)", key="f_model")
+    brands = list(BRAND_MODELS.keys())
+    st.session_state["f_brand"] = _match(st.session_state.get("f_brand"), brands) or brands[0]
+    brand = a.selectbox("แบรนด์ (brand)", brands, key="f_brand", on_change=on_brand_change)
+    models = BRAND_MODELS[brand]
+    st.session_state["f_model"] = _match(st.session_state.get("f_model"), models) or models[0]
+    model_name = b.selectbox("รุ่น (model)", models, key="f_model")
     year = c.number_input("ปีที่ผลิต (year)", 1980, 2026, step=1, key="f_year")
 
     a, b, c = st.columns(3)
