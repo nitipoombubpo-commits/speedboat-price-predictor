@@ -27,7 +27,7 @@ BANNER_FALLBACK_URL = (
     "?auto=compress&cs=tinysrgb&w=1600"
 )
 REF_YEAR = 2025          # ปีอ้างอิงที่ใช้คำนวณ boat_age = REF_YEAR - year (ปรับให้ตรงกับตอนเทรน)
-MAE_BAHT = 130_000       # ความคลาดเคลื่อนเฉลี่ย
+MAE_BAHT = 129_060       # MAE จริงของ Stacking (Test set จาก Colab = 129,060.28)
 R2_TEST = 0.9851
 
 FEATURES = [
@@ -85,8 +85,17 @@ BRAND_MODELS_RAW = {
     'Yamaha': ['242 Limited S', '275 SD', 'AR210', 'AR240', 'SX190', 'SX210', 'SX240'],
 }
 
-MODEL_NAMES = ["Stacking", "Voting", "Gradient Boosting", "Random Forest",
-               "Ridge", "Lasso", "Linear"]
+# ผลทดสอบจริงจาก Colab (Test set, train_size=0.8, random_state=42): (ชื่อโมเดล, Test R², MAE บาท)
+MODEL_RESULTS = [
+    ("Lasso", 0.9852, 126641.43),
+    ("Stacking Ensemble", 0.9851, 129060.28),
+    ("Ridge", 0.9834, 132233.26),
+    ("Linear Regression", 0.9805, 144339.71),
+    ("Voting Ensemble", 0.9793, 147776.74),
+    ("Gradient Boosting", 0.9334, 252580.63),
+    ("Random Forest", 0.8700, 345700.00),
+]
+MAIN_MODEL_NAME = "Stacking Ensemble"
 
 st.set_page_config(page_title="VelocityHull AI • Speedboat Valuation", page_icon="🚤",
                    layout="wide", initial_sidebar_state="expanded")
@@ -510,10 +519,12 @@ with tab1:
             '<div class="kcard c2"><div class="t">🤝 ช่วงราคาต่อรองแนะนำ (±MAE)</div>'
             f'<div class="v">{low:,.0f} – {high:,.0f} บาท</div>'
             f'<div class="s">คำนวณจาก ±{MAE_BAHT:,} บาท</div></div>', unsafe_allow_html=True)
+        hp_val = float(res["input"].get("horsepower_total", 0) or 0)
+        per_hp = price / hp_val if hp_val > 0 else 0.0
         k3.markdown(
-            '<div class="kcard c3"><div class="t">🎯 ความน่าเชื่อถือของโมเดล</div>'
-            f'<div class="v">R² = {R2_TEST}</div>'
-            '<div class="s">Stacking Ensemble (Test set)</div></div>', unsafe_allow_html=True)
+            '<div class="kcard c3"><div class="t">⚙️ ราคาเฉลี่ยต่อแรงม้า (Price / HP)</div>'
+            f'<div class="v">{per_hp:,.0f} บาท / แรงม้า</div>'
+            '<div class="s">ความคุ้มค่าต่อกำลังเครื่องยนต์</div></div>', unsafe_allow_html=True)
 
         st.write("")
         g1, g2 = st.columns([1, 1])
@@ -659,36 +670,38 @@ with tab3:
 # ============================ TAB 4 =========================================
 with tab4:
     st.markdown("#### 📊 เปรียบเทียบประสิทธิภาพ 7 โมเดล")
-    st.info("ค่าของ Stacking ใส่ไว้ตามที่ให้มา ส่วนโมเดลอื่นให้ดับเบิลคลิกกรอกค่าจริงจากผลเทรนของคุณ "
-            "แล้วกราฟจะอัปเดตทันที (ไม่ได้ใส่ตัวเลขสมมติให้)")
-    if "metrics_df" not in st.session_state:
-        st.session_state["metrics_df"] = pd.DataFrame({
-            "Model": MODEL_NAMES,
-            "Test R²": [R2_TEST] + [np.nan] * 6,
-            "MAE (บาท)": [float(MAE_BAHT)] + [np.nan] * 6,
-        })
-    edited = st.data_editor(st.session_state["metrics_df"], hide_index=True,
-                            key="metrics_editor", disabled=["Model"])
-    st.session_state["metrics_df"] = edited
-    r2df = edited.dropna(subset=["Test R²"])
-    maedf = edited.dropna(subset=["MAE (บาท)"])
+    st.info("ผลทดสอบจริงบน Test set (แบ่งข้อมูล 80/20, random_state=42) จากการเทรนใน Colab "
+            "เรียงตาม Test R² จากมากไปน้อย Lasso สูงสุดเพียงเล็กน้อย (ต่างจาก Stacking 0.0001) "
+            "แอปนี้ใช้ Stacking Ensemble เป็นโมเดลหลักในการทำนายราคา "
+            "ส่วน Random Forest ได้ค่า R² ต่ำสุดและ MAE สูงสุดในกลุ่ม")
+    res_df = pd.DataFrame(MODEL_RESULTS, columns=["Model", "Test R²", "MAE (บาท)"]) \
+        .sort_values("Test R²", ascending=False).reset_index(drop=True)
+    order = res_df["Model"].tolist()
+    show_df = pd.DataFrame({
+        "อันดับ": range(1, len(res_df) + 1),
+        "Model": res_df["Model"],
+        "Test R²": res_df["Test R²"].map(lambda v: f"{v:.4f}"),
+        "MAE (บาท)": res_df["MAE (บาท)"].map(lambda v: f"{v:,.2f}"),
+    })
+    st.dataframe(show_df, hide_index=True)
+    bar_color = alt.condition(alt.datum.Model == MAIN_MODEL_NAME,
+                              alt.value("#0077b6"), alt.value("#90a4ae"))
     g1, g2 = st.columns(2)
-    if len(r2df):
-        with g1:
-            st.markdown("**Test R² (ยิ่งสูงยิ่งดี)**")
-            show_chart(alt.Chart(r2df).mark_bar(cornerRadiusTopLeft=8, cornerRadiusTopRight=8).encode(
-                x=alt.X("Model:N", sort="-y", title=None),
-                y=alt.Y("Test R²:Q", scale=alt.Scale(zero=False)),
-                color=alt.Color("Model:N", legend=None, scale=alt.Scale(scheme="tableau10")),
-                tooltip=["Model", "Test R²"]).properties(height=300))
-    if len(maedf):
-        with g2:
-            st.markdown("**MAE (ยิ่งต่ำยิ่งดี)**")
-            show_chart(alt.Chart(maedf).mark_bar(cornerRadiusTopLeft=8, cornerRadiusTopRight=8).encode(
-                x=alt.X("Model:N", sort="y", title=None),
-                y=alt.Y("MAE (บาท):Q"),
-                color=alt.Color("Model:N", legend=None, scale=alt.Scale(scheme="tableau10")),
-                tooltip=["Model", alt.Tooltip("MAE (บาท):Q", format=",.0f")]).properties(height=300))
+    with g1:
+        st.markdown("**Test R² (ยิ่งสูงยิ่งดี)**")
+        show_chart(alt.Chart(res_df).mark_bar(cornerRadiusTopLeft=8, cornerRadiusTopRight=8).encode(
+            x=alt.X("Model:N", sort=order, title=None, axis=alt.Axis(labelAngle=-35)),
+            y=alt.Y("Test R²:Q", scale=alt.Scale(domain=[0.8, 1.0])),
+            color=bar_color,
+            tooltip=["Model", alt.Tooltip("Test R²:Q", format=".4f")]).properties(height=320))
+    with g2:
+        st.markdown("**MAE (ยิ่งต่ำยิ่งดี)**")
+        show_chart(alt.Chart(res_df).mark_bar(cornerRadiusTopLeft=8, cornerRadiusTopRight=8).encode(
+            x=alt.X("Model:N", sort=order, title=None, axis=alt.Axis(labelAngle=-35)),
+            y=alt.Y("MAE (บาท):Q"),
+            color=bar_color,
+            tooltip=["Model", alt.Tooltip("MAE (บาท):Q", format=",.2f")]).properties(height=320))
+    st.caption("แท่งสีน้ำเงินคือ Stacking Ensemble (โมเดลที่ใช้ในแอป)")
 
 # ============================ TAB 5 =========================================
 with tab5:
