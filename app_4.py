@@ -85,6 +85,17 @@ BRAND_MODELS_RAW = {
     'Yamaha': ['242 Limited S', '275 SD', 'AR210', 'AR240', 'SX190', 'SX210', 'SX240'],
 }
 
+# คู่ engine_brand -> engine_type ที่พบจริงในชุดข้อมูล (crosstab ของ speedboat_inputs_200rows_with_asking_price.xlsx)
+ENGINE_TYPES_RAW = {
+    'Honda': ['outboard'],
+    'MerCruiser': ['inboard', 'sterndrive'],
+    'Mercury': ['outboard'],
+    'Rotax': ['jet'],
+    'Suzuki': ['outboard'],
+    'Volvo Penta': ['inboard', 'sterndrive'],
+    'Yamaha': ['inboard', 'jet', 'outboard'],
+}
+
 # ผลทดสอบจริงจาก Colab (Test set, train_size=0.8, random_state=42): (ชื่อโมเดล, Test R², MAE บาท)
 MODEL_RESULTS = [
     ("Lasso", 0.9852, 126641.43),
@@ -376,6 +387,35 @@ def on_brand_change():
         st.session_state["f_model"] = ms[0]
 
 
+def build_engine_map():
+    """engine_brand -> [engine_type ที่เลือกได้] (เรียง A-Z)
+    ใช้คู่ที่พบจริงในชุดข้อมูล และจับคู่ชื่อกับ encoder ของโมเดลแบบไม่สนตัวพิมพ์เล็ก/ใหญ่
+    ยี่ห้อที่ไม่มีในชุดข้อมูล -> แสดงประเภทเครื่องยนต์ทั้งหมด (fallback)"""
+    all_types = list(detected.get("engine_type") or
+                     sorted({t for ts in ENGINE_TYPES_RAW.values() for t in ts}))
+    det_b = detected.get("engine_brand")
+    brands = list(det_b) if det_b else list(ENGINE_TYPES_RAW.keys())
+    em = {}
+    for b in sorted(brands, key=str.lower):
+        key = _match(b, ENGINE_TYPES_RAW.keys())
+        ts = []
+        if key:
+            ts = [_match(t, all_types) for t in ENGINE_TYPES_RAW[key]]
+            ts = [t for t in ts if t]
+        em[b] = sorted(ts or all_types, key=str.lower)
+    return em
+
+
+ENGINE_MAP = build_engine_map()
+
+
+def on_engbrand_change():
+    """เปลี่ยนยี่ห้อเครื่องยนต์ -> รีเซ็ตประเภทเป็นตัวเลือกแรกที่กรองได้"""
+    ts = ENGINE_MAP.get(st.session_state.get("f_engbrand"), [])
+    if ts:
+        st.session_state["f_engtype"] = ts[0]
+
+
 # ----------------------------------------------------------------------------
 # Session state เริ่มต้น
 # ----------------------------------------------------------------------------
@@ -464,8 +504,13 @@ with tab1:
     hull = cat_select(c, "วัสดุตัวเรือ (hull_material)", "f_hull", "hull_material")
 
     a, b, c = st.columns(3)
-    engine_type = cat_select(a, "ประเภทเครื่องยนต์ (engine_type)", "f_engtype", "engine_type")
-    engine_brand = cat_select(b, "ยี่ห้อเครื่องยนต์ (engine_brand)", "f_engbrand", "engine_brand")
+    ebrands = list(ENGINE_MAP.keys())
+    st.session_state["f_engbrand"] = _match(st.session_state.get("f_engbrand"), ebrands) or ebrands[0]
+    engine_brand = a.selectbox("ยี่ห้อเครื่องยนต์ (engine_brand)", ebrands,
+                               key="f_engbrand", on_change=on_engbrand_change)
+    etypes = ENGINE_MAP[engine_brand]
+    st.session_state["f_engtype"] = _match(st.session_state.get("f_engtype"), etypes) or etypes[0]
+    engine_type = b.selectbox("ประเภทเครื่องยนต์ (engine_type)", etypes, key="f_engtype")
     fuel = cat_select(c, "เชื้อเพลิง (fuel_type)", "f_fuel", "fuel_type")
 
     a, b, c = st.columns(3)
